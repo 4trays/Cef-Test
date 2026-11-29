@@ -3,61 +3,329 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CEF Test</title>
+<title>Admin Panel</title>
 <style>
-  html, body { margin: 0; height: 100%; background: transparent; font-family: sans-serif; color: #fff; }
-  .wrap { height: 100%; display: flex; align-items: center; justify-content: center; }
-  .card { width: min(88vw, 420px); background: rgba(20,24,34,.94); border-radius: 14px; padding: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
-  h1 { font-size: 18px; margin: 0 0 4px; }
-  .status { font-size: 13px; margin-bottom: 10px; color: #f88; }
-  .status.ok { color: #6f6; }
-  button { width: 100%; padding: 12px; margin-top: 8px; border: 0; border-radius: 10px; font-size: 15px; color: #fff; background: #2f7bf5; }
-  button.close { background: #c0392b; }
-  #log { margin-top: 10px; height: 110px; overflow-y: auto; background: rgba(0,0,0,.4); border-radius: 8px; padding: 8px; font: 12px monospace; white-space: pre-wrap; }
+  :root { --bg: rgba(18,22,32,.96); --card: #232a3b; --card2: #2c3550; --line: #34405c; --txt: #eef1f8; --dim: #97a1b8; --blue: #2f7bf5; --red: #c0392b; --green: #2e9e5b; --amber: #d68a1f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: transparent; color: var(--txt); font: 13px/1.3 sans-serif; overflow: hidden; }
+  .overlay { height: 100%; display: flex; align-items: center; justify-content: center; }
+  .panel { width: min(97vw, 880px); height: min(95vh, 470px); background: var(--bg); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.55); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  header b { font-size: 15px; }
+  header .sp { flex: 1; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--card); color: var(--dim); }
+  .pill.ok { color: #6fe39b; }
+  button, select, input { font: inherit; color: var(--txt); }
+  button { border: 0; border-radius: 8px; padding: 0 10px; min-height: 34px; background: var(--blue); }
+  button:active { filter: brightness(1.25); }
+  button.red { background: var(--red); } button.green { background: var(--green); } button.amber { background: var(--amber); } button.grey { background: var(--card2); }
+  button:disabled { opacity: .4; }
+  select, input { min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 0 8px; min-width: 0; }
+  #login { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; }
+  #login input { width: min(280px, 80%); }
+  #login small { color: var(--dim); max-width: 420px; }
+  #main { flex: 1; display: grid; grid-template-columns: 38% 1fr; min-height: 0; }
+  aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  aside .bar { display: flex; gap: 6px; padding: 6px; align-items: center; }
+  aside .bar span { flex: 1; color: var(--dim); font-size: 11px; }
+  #plist { flex: 1; overflow-y: auto; padding: 0 6px 6px; }
+  .pl { display: flex; align-items: center; gap: 6px; padding: 7px 8px; margin-bottom: 4px; border-radius: 8px; background: var(--card); }
+  .pl.sel { background: var(--blue); }
+  .pl .id { font-weight: bold; min-width: 24px; }
+  .pl .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl .st { font-size: 10px; color: var(--dim); white-space: nowrap; }
+  .pl.sel .st { color: #dce8ff; }
+  .tag { font-size: 9px; padding: 1px 5px; border-radius: 4px; background: var(--amber); color: #fff; }
+  .right { display: flex; flex-direction: column; min-height: 0; }
+  nav { display: flex; gap: 6px; padding: 6px; }
+  nav button { flex: 1; background: var(--card); }
+  nav button.on { background: var(--blue); }
+  .tab { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+  .row { display: flex; gap: 6px; margin-bottom: 7px; align-items: center; }
+  .row > * { flex: 1; }
+  .row .fix { flex: 0 0 auto; }
+  .lbl { color: var(--dim); font-size: 11px; margin: 4px 0 3px; }
+  .sel-info { padding: 6px 8px; border-radius: 8px; background: var(--card); margin-bottom: 8px; }
+  .stp { display: flex; gap: 4px; align-items: center; }
+  .stp input { width: 64px; text-align: center; flex: 0 0 auto; }
+  .stp button { flex: 0 0 38px; padding: 0; }
+  #toast { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); background: #000d; padding: 7px 14px; border-radius: 99px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90%; text-align: center; }
+  #toast.show { opacity: 1; }
+  #modal { position: absolute; inset: 0; background: #000a; display: none; align-items: center; justify-content: center; z-index: 5; }
+  #modal.show { display: flex; }
+  #modal .box { background: var(--card); border-radius: 12px; padding: 16px; width: min(330px, 88%); text-align: center; }
+  #modal .box p { margin: 0 0 12px; }
+  #modal .row { margin: 0; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h1>CEF Test</h1>
-    <div id="status" class="status">Cef object: mengecek...</div>
-    <button id="ping">Kirim ping ke server</button>
-    <button id="close" class="close">Tutup</button>
-    <div id="log"></div>
-  </div>
-</div>
+<div class="overlay"><div class="panel">
+
+  <header>
+    <b>Admin Panel</b>
+    <span id="conn" class="pill">...</span>
+    <span id="online" class="pill">online: -</span>
+    <span class="sp"></span>
+    <button id="btnClose" class="grey">Tutup</button>
+  </header>
+
+  <section id="login">
+    <b>Login admin</b>
+    <input id="pw" type="password" placeholder="Password admin" autocomplete="off">
+    <button id="btnLogin">Login</button>
+    <small id="loginMsg">Kalau keyboard tidak muncul, tutup panel lalu ketik di chat: /adminlogin PASSWORD</small>
+  </section>
+
+  <section id="main" hidden>
+    <aside>
+      <div class="bar"><button id="btnRefresh" class="grey">Refresh</button><span id="plcount"></span></div>
+      <div id="plist"></div>
+    </aside>
+
+    <div class="right">
+      <nav>
+        <button data-tab="p" class="on">Pemain</button>
+        <button data-tab="s">Server</button>
+      </nav>
+
+      <div id="tab-p" class="tab">
+        <div class="sel-info" id="selInfo">Pilih pemain di daftar kiri.</div>
+
+        <div class="lbl">Hukuman</div>
+        <div class="row">
+          <select id="reason" class="fix" style="flex:1.4">
+            <option>Pelanggaran aturan</option><option>Cheat / hack</option><option>Spam chat</option><option>Toxic</option><option>AFK terlalu lama</option>
+          </select>
+          <button id="bKick" class="amber">Kick</button>
+          <button id="bBan" class="red">Ban</button>
+        </div>
+
+        <div class="lbl">Kondisi</div>
+        <div class="row">
+          <button id="bFreeze" class="grey">Freeze</button>
+          <button id="bUnfreeze" class="grey">Unfreeze</button>
+          <button id="bHeal" class="green">Heal HP+AR</button>
+        </div>
+
+        <div class="lbl">Teleport</div>
+        <div class="row">
+          <button id="bGoto" class="grey">Goto (ke dia)</button>
+          <button id="bBring" class="grey">Bring (tarik)</button>
+        </div>
+
+        <div class="lbl">Skin</div>
+        <div class="row">
+          <div class="stp fix">
+            <button id="skM" class="grey">-</button>
+            <input id="skin" type="number" value="0" min="0" max="311">
+            <button id="skP" class="grey">+</button>
+          </div>
+          <button id="bSkin">Set skin</button>
+        </div>
+
+        <div class="lbl">Senjata</div>
+        <div class="row">
+          <select id="weapon">
+            <option value="24">Desert Eagle</option><option value="25">Shotgun</option><option value="26">Sawn-off</option>
+            <option value="28">Uzi</option><option value="29">MP5</option><option value="30">AK-47</option><option value="31">M4</option>
+            <option value="33">Rifle</option><option value="34">Sniper</option><option value="8">Katana</option>
+            <option value="4">Knife</option><option value="5">Baseball bat</option><option value="46">Parachute</option>
+          </select>
+          <select id="ammo" class="fix"><option value="30">30</option><option value="100" selected>100</option><option value="500">500</option></select>
+          <button id="bWeapon">Beri</button>
+        </div>
+
+        <div class="lbl">Uang</div>
+        <div class="row">
+          <select id="money">
+            <option value="1000">+ $1.000</option><option value="10000">+ $10.000</option><option value="100000">+ $100.000</option><option value="-10000">- $10.000</option>
+          </select>
+          <button id="bMoney">Beri / ambil</button>
+        </div>
+      </div>
+
+      <div id="tab-s" class="tab" hidden>
+        <div class="lbl">Pengumuman (layar semua pemain)</div>
+        <div class="row">
+          <select id="annPre" class="fix" style="flex:1">
+            <option value="">(pilih / ketik sendiri)</option>
+            <option>Server restart 5 menit lagi</option>
+            <option>Harap patuhi aturan server</option>
+            <option>Event dimulai sekarang!</option>
+          </select>
+        </div>
+        <div class="row">
+          <input id="ann" type="text" placeholder="Isi pengumuman" maxlength="100">
+          <button id="bAnn" class="fix">Kirim</button>
+        </div>
+
+        <div class="lbl">Cuaca</div>
+        <div class="row">
+          <select id="weather">
+            <option value="0">Cerah</option><option value="7">Mendung</option><option value="8">Hujan badai</option>
+            <option value="9">Kabut</option><option value="19">Badai pasir</option>
+          </select>
+          <button id="bWeather">Set</button>
+        </div>
+
+        <div class="lbl">Jam dunia</div>
+        <div class="row">
+          <select id="time">
+            <option value="0">00:00 (tengah malam)</option><option value="6">06:00 (pagi)</option>
+            <option value="12" selected>12:00 (siang)</option><option value="18">18:00 (sore)</option>
+          </select>
+          <button id="bTime">Set</button>
+        </div>
+
+        <div class="lbl">Spawn kendaraan di dekatmu</div>
+        <div class="row">
+          <select id="veh">
+            <option value="411">Infernus</option><option value="415">Cheetah</option><option value="429">Banshee</option>
+            <option value="451">Turismo</option><option value="522">NRG-500</option><option value="560">Sultan</option>
+            <option value="562">Elegy</option><option value="468">Sanchez</option><option value="481">BMX</option>
+            <option value="487">Maverick (heli)</option><option value="596">Police Car</option>
+          </select>
+          <button id="bVeh">Spawn</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+  <div id="modal"><div class="box"><p id="mText"></p>
+    <div class="row"><button id="mNo" class="grey">Batal</button><button id="mYes" class="red">Ya, lanjut</button></div>
+  </div></div>
+
+</div></div>
+
 <script>
-  const logEl = document.getElementById('log');
-  const statusEl = document.getElementById('status');
-  let count = 0;
+  const hasCef = typeof Cef !== 'undefined';
+  const $ = id => document.getElementById(id);
+  let players = [];
+  let sel = -1;
+  let isAdmin = false;
+  let toastTimer = null;
 
-  function log(msg) {
-    logEl.textContent += msg + '\n';
-    logEl.scrollTop = logEl.scrollHeight;
+  function toast(t) {
+    const el = $('toast');
+    el.textContent = t;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
-  // Dipanggil server lewat CefSendEvent(playerid, "server_pong", ...)
-  function onServerPong(eventData) {
-    log('Server: ' + eventData);
+  // --- kirim ke server ---
+  function send(ev, arr) {
+    if (hasCef) Cef.sendEvent(ev, JSON.stringify(arr));
+    else demoServer(ev, arr);
+  }
+  const int = v => parseInt(v, 10) || 0;
+  function act(action, text, v1, v2) {
+    send('adm_action', [action, sel, text || '', int(v1), int(v2)]);
   }
 
-  if (typeof Cef !== 'undefined') {
-    statusEl.textContent = 'Cef object: OK (terhubung ke client)';
-    statusEl.classList.add('ok');
-    Cef.registerEventCallback('server_pong', 'onServerPong');
+  // --- dipanggil server (nama fungsi didaftarkan lewat Cef.registerEventCallback) ---
+  function onAuth(d) {
+    const a = JSON.parse(d);
+    isAdmin = a[0] === 1;
+    $('login').hidden = isAdmin;
+    $('main').hidden = !isAdmin;
+    $('loginMsg').textContent = a[1] || '';
+    if (isAdmin) toast(a[1] || 'Login berhasil');
+  }
+  function onPlayers(d) {
+    players = JSON.parse(d); // [[id, nama, hp, armour, ping, isAdmin], ...]
+    if (!players.some(p => p[0] === sel)) sel = -1;
+    renderPlayers();
+  }
+  function onInfo(d) {
+    const a = JSON.parse(d);
+    $('online').textContent = 'online: ' + a[0] + '/' + a[1];
+  }
+  function onMsg(d) { toast(JSON.parse(d)[0]); }
+
+  // --- tampilan ---
+  function renderPlayers() {
+    const box = $('plist');
+    box.textContent = '';
+    players.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'pl' + (p[0] === sel ? ' sel' : '');
+      const id = document.createElement('span'); id.className = 'id'; id.textContent = p[0];
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p[1];
+      const st = document.createElement('span'); st.className = 'st'; st.textContent = 'HP ' + p[2] + ' AR ' + p[3] + ' ' + p[4] + 'ms';
+      row.append(id, nm);
+      if (p[5] === 1) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'ADM'; row.append(t); }
+      row.append(st);
+      row.onclick = () => { sel = p[0]; renderPlayers(); };
+      box.append(row);
+    });
+    $('plcount').textContent = players.length + ' pemain';
+    const p = players.find(x => x[0] === sel);
+    $('selInfo').textContent = p ? 'Dipilih: [' + p[0] + '] ' + p[1] : 'Pilih pemain di daftar kiri.';
+  }
+
+  function needSel() {
+    if (sel < 0) { toast('Pilih pemain dulu'); return false; }
+    return true;
+  }
+  function confirmBox(text, yes) {
+    $('mText').textContent = text;
+    $('modal').classList.add('show');
+    $('mYes').onclick = () => { $('modal').classList.remove('show'); yes(); };
+    $('mNo').onclick = () => $('modal').classList.remove('show');
+  }
+  function selName() { const p = players.find(x => x[0] === sel); return p ? p[1] : ''; }
+
+  // --- tombol ---
+  $('btnClose').onclick = () => send('adm_close', []);
+  $('btnLogin').onclick = () => send('adm_login', [$('pw').value]);
+  $('btnRefresh').onclick = () => send('adm_refresh', []);
+
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    $('tab-p').hidden = b.dataset.tab !== 'p';
+    $('tab-s').hidden = b.dataset.tab !== 's';
+  });
+
+  $('bKick').onclick = () => needSel() && confirmBox('Kick ' + selName() + '?', () => act('kick', $('reason').value));
+  $('bBan').onclick = () => needSel() && confirmBox('BAN ' + selName() + '?', () => act('ban', $('reason').value));
+  $('bFreeze').onclick = () => needSel() && act('freeze');
+  $('bUnfreeze').onclick = () => needSel() && act('unfreeze');
+  $('bHeal').onclick = () => needSel() && act('heal');
+  $('bGoto').onclick = () => needSel() && act('goto');
+  $('bBring').onclick = () => needSel() && act('bring');
+  $('skM').onclick = () => { $('skin').value = Math.max(0, int($('skin').value) - 1); };
+  $('skP').onclick = () => { $('skin').value = Math.min(311, int($('skin').value) + 1); };
+  $('bSkin').onclick = () => needSel() && act('skin', '', $('skin').value);
+  $('bWeapon').onclick = () => needSel() && act('weapon', '', $('weapon').value, $('ammo').value);
+  $('bMoney').onclick = () => needSel() && act('money', '', $('money').value);
+
+  $('annPre').onchange = () => { if ($('annPre').value) $('ann').value = $('annPre').value; };
+  $('bAnn').onclick = () => { if (!$('ann').value.trim()) return toast('Isi pengumuman kosong'); act('announce', $('ann').value.trim()); };
+  $('bWeather').onclick = () => act('weather', '', $('weather').value);
+  $('bTime').onclick = () => act('time', '', $('time').value);
+  $('bVeh').onclick = () => act('veh', '', $('veh').value);
+
+  // --- init ---
+  if (hasCef) {
+    $('conn').textContent = 'Cef OK'; $('conn').classList.add('ok');
+    Cef.registerEventCallback('adm_auth', 'onAuth');
+    Cef.registerEventCallback('adm_players', 'onPlayers');
+    Cef.registerEventCallback('adm_info', 'onInfo');
+    Cef.registerEventCallback('adm_msg', 'onMsg');
   } else {
-    statusEl.textContent = 'Cef object: TIDAK ADA (bukan di client SA:MP?)';
+    $('conn').textContent = 'DEMO (tanpa Cef)';
   }
 
-  document.getElementById('ping').onclick = () => {
-    count++;
-    log('Kirim ping #' + count);
-    if (typeof Cef !== 'undefined') Cef.sendEvent('web_ping', JSON.stringify([count]));
-  };
-
-  document.getElementById('close').onclick = () => {
-    if (typeof Cef !== 'undefined') Cef.sendEvent('web_close', '[]');
-  };
+  // --- mode demo: biar bisa dilihat di Chrome biasa, tidak ada hubungan ke server ---
+  function demoServer(ev, a) {
+    const demo = [[0, '4trays', 100, 0, 35, 1], [1, 'Budi_Santoso', 82, 40, 60, 0], [2, 'Rina[ID]', 100, 100, 120, 0]];
+    if (ev === 'adm_login') { onAuth(JSON.stringify([1, 'Login berhasil (demo)'])); onPlayers(JSON.stringify(demo)); onInfo('[3,50]'); }
+    else if (ev === 'adm_refresh') { onPlayers(JSON.stringify(demo)); }
+    else if (ev === 'adm_action') { toast('[DEMO] ' + JSON.stringify(a)); }
+    else if (ev === 'adm_close') { toast('[DEMO] tutup'); }
+  }
 </script>
 </body>
 </html>
